@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F8F6F0">
+<title>StillBeat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ivory:#F8F6F0;--oat:#EFE9DF;--oat2:#E7DFD2;--sage:#A8B5A0;--olive:#89977F;--olive-d:#6F7D66;
+  --terra:#D6A28C;--blush:#EBCFC8;--peach:#F3DCC8;--lav:#DCD6E6;
+  --ink:#51483F;--taupe:#948A7F;--line:#E4DCCF;
+  --shadow:0 1px 2px rgba(81,72,63,.04),0 8px 24px rgba(81,72,63,.06);
+  --serif:'Lora',Georgia,serif;--sans:'DM Sans',-apple-system,system-ui,sans-serif;
+  --ease:cubic-bezier(.4,0,.2,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--ivory)}
+body{margin:0;color:var(--ink);font:16px/1.6 var(--sans);background:radial-gradient(120% 60% at 50% 0%,#FBF4EC 0%,var(--ivory) 60%) no-repeat,var(--ivory);
+  padding:calc(env(safe-area-inset-top) + 8px) 20px calc(env(safe-area-inset-bottom) + 32px);min-height:100vh}
+main{max-width:460px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select{font-family:var(--sans)}
+:focus-visible{outline:2px solid var(--olive);outline-offset:3px;border-radius:12px}
+.hidden{display:none!important}
+
+/* Header */
+header{display:flex;align-items:flex-end;justify-content:space-between;margin:18px 2px 18px}
+.greet{font:400 14px var(--sans);color:var(--taupe);letter-spacing:.01em}
+.brand{font:500 30px/1.1 var(--serif);margin:2px 0 0}
+.brand i{font-style:italic;color:var(--olive)}
+.leaf{width:40px;height:40px;border-radius:50%;background:var(--oat);display:grid;place-items:center}
+
+/* Tabs */
+nav{display:flex;background:var(--oat);border-radius:999px;padding:4px;margin-bottom:22px}
+nav button{flex:1;border:0;background:none;color:var(--taupe);font:500 14px var(--sans);min-height:40px;border-radius:999px;transition:background .3s var(--ease),color .3s var(--ease),box-shadow .3s}
+nav button[aria-selected=true]{background:var(--ivory);color:var(--ink);box-shadow:var(--shadow)}
+section.view{animation:fade .45s var(--ease)}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Cards */
+.card{background:#FBF9F4;border:1px solid var(--line);border-radius:24px;padding:20px;margin:16px 0;box-shadow:var(--shadow)}
+.card.oat{background:var(--oat);border-color:transparent;box-shadow:none}
+h2{font:500 20px/1.3 var(--serif);margin:0 0 4px}
+.lede{color:var(--taupe);font-size:14px;margin:0 0 14px}
+.eyebrow{font-size:13px;color:var(--taupe);margin:0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><p class="greet" id="greet">Good morning</p><h1 class="brand">Still<i>Beat</i></h1></div>
+  <div class="leaf" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#89977F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg></div>
+</header>
+
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" id="t-measure" aria-selected="true" data-view="measure">Measure</button>
+  <button role="tab" id="t-journal" aria-selected="false" data-view="journal">Journal</button>
+  <button role="tab" id="t-accuracy" aria-selected="false" data-view="accuracy">Accuracy</button>
+</nav>
+
+<!-- ============ MEASURE ============ -->
+<style>
+.stage{position:relative;width:min(300px,80vw);aspect-ratio:1;margin:6px auto 0}
+.halo{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,var(--peach) 0%,var(--blush) 45%,rgba(235,207,200,0) 72%);opacity:.55;transition:opacity .8s var(--ease)}
+.running .halo{opacity:.9;animation:breathe 6s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(.9)}50%{transform:scale(1.06)}}
+.stage>svg{position:absolute;inset:0;transform:rotate(-90deg)}
+#arc{transition:stroke-dashoffset .6s var(--ease)}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#heart{width:30px;height:30px;color:var(--terra);margin-bottom:4px;transform-origin:center}
+#heart.beat{animation:beat var(--p,1s) var(--ease) infinite}
+@keyframes beat{0%{transform:scale(1.18)}30%{transform:scale(1)}100%{transform:scale(1)}}
+#bpm{font:300 82px/1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;transition:opacity .4s}
+.unit{font:italic 400 15px var(--serif);color:var(--taupe);margin-top:2px}
+#status{text-align:center;font:400 17px/1.5 var(--serif);min-height:52px;margin:14px 8px 4px;transition:opacity .3s}
+.meter{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 2px}
+.dots{display:flex;gap:6px}
+.dots i{width:28px;height:6px;border-radius:3px;background:var(--oat2);transition:background .5s var(--ease)}
+.dots.q1 i:nth-child(1){background:var(--terra)}
+.dots.q2 i:nth-child(-n+2){background:var(--sage)}
+.dots.q3 i{background:var(--olive)}
+#qtext{font-size:14px;color:var(--taupe);min-width:92px}
+#left{text-align:center;font-size:14px;color:var(--taupe);margin:4px 0 0;font-variant-numeric:tabular-nums}
+.wavecard{padding:14px;margin-top:18px}
+canvas{width:100%;height:120px;display:block}
+.cta{display:block;width:100%;min-height:58px;border:0;border-radius:999px;background:linear-gradient(180deg,#93A189,var(--olive-d));color:#FBF9F4;font:500 17px var(--sans);letter-spacing:.01em;box-shadow:0 8px 20px rgba(111,125,102,.28);margin:22px 0 6px;transition:transform .15s var(--ease),box-shadow .2s}
+.cta:active{transform:scale(.98);box-shadow:0 4px 12px rgba(111,125,102,.24)}
+.cta.soft{background:var(--oat);color:var(--ink);box-shadow:none}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.steps li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;font-size:15px}
+.steps svg{width:40px;height:40px;padding:9px;border-radius:14px;background:var(--ivory);stroke:var(--olive);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.parts{display:flex;gap:8px;margin:12px 0 10px}
+.parts span{flex:1;text-align:center;padding:10px 0;border-radius:16px;background:var(--ivory);font:500 18px var(--sans);font-variant-numeric:tabular-nums;color:var(--taupe)}
+.parts span.ok{background:#E4EADF;color:var(--olive-d)}
+.parts span.no{background:#F6E6DE;color:#A8705B}
+#verdict{font-size:14px;color:var(--taupe);margin:0}
+label{display:block;font-size:13px;color:var(--taupe);margin:14px 0 6px}
+input,select{width:100%;min-height:50px;border-radius:16px;border:1px solid var(--line);background:var(--ivory);color:var(--ink);font-size:17px;padding:0 14px;-webkit-appearance:none;appearance:none}
+select{padding-right:38px;background:var(--ivory) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23948A7F' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{flex:1;min-height:50px;border:0;border-radius:999px;font:500 16px var(--sans);background:var(--olive);color:#FBF9F4;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.note{text-align:center;font-size:13px;color:var(--taupe);margin:18px 10px 0}
+#dbg{font-size:12px;color:#B3A99D;text-align:center;margin-top:6px}
+</style>
+<section class="view" id="v-measure" role="tabpanel" aria-labelledby="t-measure">
+  <div class="stage" id="stage">
+    <div class="halo"></div>
+    <svg viewBox="0 0 250 250" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C5CFBE"/><stop offset="1" stop-color="#89977F"/></linearGradient></defs>
+      <circle cx="125" cy="125" r="112" stroke="#EFE9DF" stroke-width="6" fill="none"/>
+      <circle id="arc" cx="125" cy="125" r="112" stroke="url(#g)" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="703.7" stroke-dashoffset="703.7"/>
+    </svg>
+    <div class="mid">
+      <svg id="heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.4-8.9C1.1 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.5 3.9 4 7.1-2.2 4.5-9.4 8.9-9.4 8.9z"/></svg>
+      <div id="bpm">--</div>
+      <div class="unit">beats per minute</div>
+    </div>
+  </div>
+  <p id="status" aria-live="polite">A quiet moment for your heart. Lie back and get comfortable.</p>
+  <div id="live" class="hidden">
+    <div class="meter"><div class="dots" id="qdots"><i></i><i></i><i></i></div><span id="qtext">Listening</span></div>
+    <p id="left"></p>
+  </div>
+  <div class="card oat wavecard hidden" id="wavecard"><canvas id="wave" aria-label="Your heartbeat rhythm"></canvas></div>
+
+  <div class="card hidden" id="result">
+    <p class="eyebrow">How sure we are</p>
+    <h2 id="rtitle">A clear reading</h2>
+    <div class="parts" id="segs"></div>
+    <p id="verdict"></p>
+  </div>
+
+  <div class="card oat" id="how">
+    <h2>Your 30-second ritual</h2>
+    <p class="lede">Best first thing in the morning, before you get up.</p>
+    <ol class="steps">
+      <li><svg viewBox="0 0 24 24"><path d="M3 18v-6h18v6M3 15h18M7 12V9h4v3"/></svg>Lie on your back somewhere comfortable.</li>
+      <li><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>Tap Begin, allow motion access, and rest the phone screen-up on the left of your chest.</li>
+      <li><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7"/></svg>Stay still and breathe softly. A chime marks the start and end.</li>
+    </ol>
+  </div>
+
+  <button class="cta" id="go">Begin</button>
+
+  <div class="card hidden" id="ref">
+    <p class="eyebrow">Accuracy check</p>
+    <h2>What does your watch say?</h2>
+    <p class="lede">Add a reading from another device to see how close StillBeat is. Failed attempts are logged too.</p>
+    <label for="refBpm">Reference heart rate</label>
+    <input id="refBpm" type="number" inputmode="numeric" min="30" max="220" placeholder="e.g. 62">
+    <div class="two">
+      <div><label for="refDev">Measured with</label>
+        <select id="refDev"><option>Apple Watch</option><option>Chest strap</option><option>Pulse count (60 s)</option><option>Other</option></select></div>
+      <div><label for="pos">Phone position</label>
+        <select id="pos"><option>Left chest</option><option>Centre chest</option><option>Upper chest</option><option>Other</option></select></div>
+    </div>
+    <div class="btns"><button class="btn" id="saveRef">Save</button><button class="btn ghost" id="skipRef">Skip</button></div>
+  </div>
+  <p class="note">For general wellness only. Not a medical device.</p>
+  <div id="dbg"></div>
+</section>
+
+<!-- ============ JOURNAL ============ -->
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin:0 0 4px}
+.big{background:linear-gradient(160deg,#EEF1EA,#E4EADF);border-radius:24px;padding:20px}
+.big b{display:block;font:300 54px/1 var(--sans);font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.big small,.mini small{font-size:13px;color:var(--taupe)}
+.minis{display:grid;gap:12px}
+.mini{border-radius:20px;padding:14px 16px;background:var(--oat)}
+.mini:nth-child(2){background:#F5E7E0}
+.mini b{display:block;font:400 26px/1.1 var(--sans);font-variant-numeric:tabular-nums}
+#chart{width:100%;height:180px;display:block}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--taupe);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--olive)}
+.legend span.r::before{background:var(--terra)}
+.empty{text-align:center;padding:28px 10px;color:var(--taupe)}
+.empty h2{color:var(--ink)}
+</style>
+<section class="view hidden" id="v-journal" role="tabpanel" aria-labelledby="t-journal">
+  <div id="jEmpty" class="card oat empty"><h2>Your journal is waiting</h2><p class="lede" style="margin:0">Each calm reading you take will appear here as a gentle trend.</p></div>
+  <div id="jBody" class="hidden">
+    <div class="hero">
+      <div class="big"><small>Resting average</small><b id="jAvg">–</b><small id="jAvgSub">beats per minute</small></div>
+      <div class="minis"><div class="mini"><small>Latest</small><b id="jLast">–</b></div><div class="mini"><small>Calmest</small><b id="jLow">–</b></div></div>
+    </div>
+    <div class="card">
+      <p class="eyebrow">Recent readings</p>
+      <h2 id="jTrend">Your rhythm over time</h2>
+      <svg id="chart" role="img" aria-label="Heart rate readings over time"></svg>
+      <div class="legend"><span>StillBeat</span><span class="r">Reference device</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ACCURACY ============ -->
+<style>
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:6px}
+.stats div{background:var(--ivory);border-radius:18px;padding:14px 16px}
+.stats b{display:block;font:400 26px/1.2 var(--sans);font-variant-numeric:tabular-nums}
+.stats small{font-size:13px;color:var(--taupe)}
+.stats div:first-child{background:#E4EADF}
+.list{margin-top:14px}
+.list div{display:flex;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.list div:last-child{border-bottom:0}
+.list span{color:var(--taupe)}
+.list b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.ok{color:var(--olive-d)}.bad{color:#A8705B}
+#copyMsg{font-size:13px;color:var(--taupe);text-align:center;margin:10px 0 0;min-height:1em}
+</style>
+<section class="view hidden" id="v-accuracy" role="tabpanel" aria-labelledby="t-accuracy">
+  <div class="card">
+    <p class="eyebrow">Validation</p>
+    <h2>How close is StillBeat?</h2>
+    <p class="lede">Compared with the reference readings you've added.</p>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="card">
+    <h2>Every attempt</h2>
+    <div class="list" id="trials"></div>
+    <div class="btns"><button class="btn ghost" id="copy">Copy as CSV</button><button class="btn ghost" id="clear">Clear all</button></div>
+    <p id="copyMsg" aria-live="polite"></p>
+  </div>
+</section>
+</main>
+<script>
+{
+// ===== DSP (same method as the iOS app) =====
+const FS = 60, MINBPM = 38, MAXBPM = 180, TRIM = 30;
+function bq(kind, fc, q = 0.7071) {
+  const w = 2 * Math.PI * fc / FS, al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al;
+  const b = kind === 'lp' ? [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0] : [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0];
+  return [...b, -2 * c / a0, (1 - al) / a0];
+}
+function apply(f, x) {
+  const [b0, b1, b2, a1, a2] = f, y = new Float64Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const xi = x[i], yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = xi; y2 = y1; y1 = yi; y[i] = yi; }
+  return y;
+}
+const filtfilt = (f, x) => apply(f, apply(f, x).reverse()).reverse();
+const HP = bq('hp', 4), LP = bq('lp', 25), SM = bq('lp', 3);
+const mean = x => { let s = 0; for (const v of x) s += v; return s / x.length; };
+const rms = x => { const m = mean(x); let s = 0; for (const v of x) s += (v - m) ** 2; return Math.sqrt(s / x.length); };
+function envelope(x) {
+  const m = mean(x); let y = Float64Array.from(x, v => v - m);
+  y = filtfilt(HP, y); y = filtfilt(HP, y); y = filtfilt(LP, y);
+  const e = filtfilt(SM, y.map(Math.abs));
+  return e.slice(TRIM, e.length - TRIM);
+}
+function norm(x) { const m = mean(x), s = rms(x); return s > 1e-12 ? x.map(v => (v - m) / s) : x.map(() => 0); }
+function sum(xs) { const o = new Float64Array(xs[0].length); for (const x of xs) for (let i = 0; i < o.length; i++) o[i] += x[i]; return o; }
+function acPeak(e) {
+  const n = e.length, mn = Math.floor(60 / MAXBPM * FS), mx = Math.floor(60 / MINBPM * FS);
+  if (n <= mx * 2) return null;
+  let r0 = 0; for (const v of e) r0 += v * v; if (r0 < 1e-12) return null;
+  const r = new Float64Array(mx + 2);
+  for (let l = mn - 1; l <= mx + 1; l++) { let a = 0; for (let i = 0; i + l < n; i++) a += e[i] * e[i + l]; r[l] = a / r0; }
+  const isPk = l => l >= mn && l <= mx && r[l] >= r[l - 1] && r[l] >= r[l + 1];
+  let best = -1, bv = -Infinity;
+  for (let l = mn; l <= mx; l++) if (isPk(l) && r[l] > bv) { bv = r[l]; best = l; }
+  if (best < 0) return null;
+  // Harmonic check: if a peak near half the lag is nearly as strong, the true beat is twice as fast.
+  const h = Math.round(best / 2);
+  for (let l = h - 2; l <= h + 2; l++) if (isPk(l) && r[l] >= 0.7 * r[best]) { best = l; break; }
+  const ym = r[best - 1], y0 = r[best], yp = r[best + 1], d = ym - 2 * y0 + yp;
+  const off = Math.abs(d) > 1e-12 ? 0.5 * (ym - yp) / d : 0;
+  return { lag: best + Math.max(-0.5, Math.min(0.5, off)), conf: y0 };
+}
+function beatsOf(e, period) {
+  const minD = Math.floor(period * 0.6), b = [];
+  for (let i = 1; i < e.length - 1; i++) if (e[i] > 0.3 && e[i] >= e[i - 1] && e[i] > e[i + 1]) {
+    if (b.length && i - b[b.length - 1] < minD) { if (e[i] > e[b[b.length - 1]]) b[b.length - 1] = i; } else b.push(i);
+  }
+  return b;
+}
+function estimate(ch) {
+  if (ch[0].length <= TRIM * 2 + FS * 4) return null;
+  const E = ch.map(c => norm(envelope(c)));
+  const C = [...E, norm(sum(E.slice(0, 3))), norm(sum(E.slice(3))), norm(sum(E))];
+  let best = null;
+  for (const env of C) {
+    const p = acPeak(env); if (!p) continue;
+    // Cross-check: spacing of individual beats must match the autocorrelation period.
+    const beats = beatsOf(env, p.lag), iv = [];
+    for (let i = 1; i < beats.length; i++) iv.push(beats[i] - beats[i - 1]);
+    iv.sort((a, b) => a - b);
+    const ratio = iv.length >= 3 ? iv[iv.length >> 1] / p.lag : 0;
+    // Beats further apart than the period mean the period is too short (a false rhythm).
+    // Closer beats are fine: the second heart sound can show as its own small peak.
+    const conf = ratio > 0 && ratio < 1.15 ? p.conf : p.conf * 0.6;
+    if (!best || conf > best.conf) best = { lag: p.lag, conf, env, beats };
+  }
+  if (!best) return null;
+  return { bpm: 60 * FS / best.lag, conf: Math.max(0, Math.min(1, best.conf)), env: best.env, beats: best.beats };
+}
+function resample(t, v, dur) {
+  const n = Math.floor(dur * FS), end = t[t.length - 1], start = end - (n - 1) / FS, o = new Float64Array(n);
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const tt = start + k / FS;
+    while (j < t.length - 2 && t[j + 1] < tt) j++;
+    const t0 = t[j], t1 = t[j + 1], f = t1 > t0 ? Math.max(0, Math.min(1, (tt - t0) / (t1 - t0))) : 0;
+    o[k] = v[j] + (v[j + 1] - v[j]) * f;
+  }
+  return o;
+}
+// ===== end DSP =====
+
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+const SETTLE = 8, MEASURE = 30, WIN = 10, MINWIN = 6, ACCEPT = 0.3, MOVE = 0.15, MINRATE = 40;
+const D2R = Math.PI / 180, KEY = 'stillbeat.trials.v2';
+let T = [], CH = [[], [], [], [], [], []], gz = 9.8, running = false, phase = 'idle';
+let t0 = 0, mStart = 0, timer = null, live = null, audio = null, wake = null, nEvents = 0, moveTicks = 0, ticks = 0, current = null;
+
+// ----- Greeting -----
+{ const h = new Date().getHours(); $('greet').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
+
+// ----- Tabs -----
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['measure', 'journal', 'accuracy'].forEach(v => show('v-' + v, v === b.dataset.view));
+  if (b.dataset.view === 'journal') renderJournal();
+  if (b.dataset.view === 'accuracy') render();
+}));
+
+// ----- Sensors -----
+function onMotion(e) {
+  const r = e.rotationRate, a = e.acceleration, g = e.accelerationIncludingGravity;
+  if (!r || r.alpha == null) return;
+  nEvents++;
+  T.push(performance.now() / 1000);
+  CH[0].push((r.beta || 0) * D2R); CH[1].push((r.gamma || 0) * D2R); CH[2].push((r.alpha || 0) * D2R);
+  CH[3].push(a?.x || 0); CH[4].push(a?.y || 0); CH[5].push(a?.z || 0);
+  if (g && g.z != null) gz = g.z;
+  const max = 120 * 40;
+  if (T.length > max) { const d = T.length - max; T.splice(0, d); CH.forEach(c => c.splice(0, d)); }
+}
+const clearBuf = () => { T = []; CH = [[], [], [], [], [], []]; };
+const rateOf = () => T.length > 1 ? (T.length - 1) / (T[T.length - 1] - T[0]) : 0;
+
+// Soft two-tone chime
+function chime(n) {
+  if (!audio) return;
+  for (let i = 0; i < n; i++) {
+    const s = audio.currentTime + i * 0.32;
+    [523.25, 783.99].forEach((f, k) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(k ? 0.08 : 0.16, s + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.9);
+      o.connect(g).connect(audio.destination); o.start(s); o.stop(s + 1);
+    });
+  }
+}
+
+function start() {
+  // iOS: the permission request must be the very first thing in the tap handler.
+  const needsAsk = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+  const ask = needsAsk ? DeviceMotionEvent.requestPermission() : Promise.resolve('granted');
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+  ask.then(p => p === 'granted' ? begin()
+    : setStatus('StillBeat needs motion access. Remove this site under Settings → Apps → Safari → Advanced → Website Data, then reload and try again.'))
+    .catch(() => setStatus('We couldn\'t ask for motion access. Reload the page in Safari and tap Begin again.'));
+}
+async function begin() {
+  try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  clearBuf(); live = null; nEvents = 0; moveTicks = 0; ticks = 0; current = null;
+  window.addEventListener('devicemotion', onMotion);
+  running = true; phase = 'settle'; t0 = performance.now() / 1000;
+  $('stage').classList.add('running');
+  $('go').textContent = 'End session'; $('go').classList.add('soft');
+  ['how', 'result', 'ref'].forEach(id => show(id, false));
+  show('live', true); show('wavecard', true);
+  clearWave(); setBpm(null); setArc(0); quality(0, false);
+  clearInterval(timer); timer = setInterval(tick, 500); tick();
+}
+function stopSensors() {
+  running = false; clearInterval(timer); window.removeEventListener('devicemotion', onMotion);
+  try { wake?.release(); } catch (e) {}
+  $('stage').classList.remove('running');
+  $('go').textContent = 'Measure again'; $('go').classList.remove('soft');
+}
+const setStatus = m => $('status').textContent = m;
+const setArc = p => $('arc').setAttribute('stroke-dashoffset', 703.7 * (1 - p));
+function setBpm(b) {
+  live = b; $('bpm').textContent = b ?? '--';
+  const h = $('heart'); h.classList.toggle('beat', !!b); if (b) h.style.setProperty('--p', (60 / b) + 's');
+}
+
+function tick() {
+  const now = performance.now() / 1000;
+  if (phase === 'settle') {
+    const rem = SETTLE - (now - t0);
+    setStatus(`Settle in and rest the phone on your chest… ${Math.max(0, Math.ceil(rem))}`);
+    $('left').textContent = '';
+    if (now - t0 > 2 && nEvents === 0) { stopSensors(); setStatus('We can\'t feel any motion. Open this page in Safari, not inside another app.'); return; }
+    if (rem <= 0) { phase = 'measure'; mStart = now; clearBuf(); chime(1); }
+    return;
+  }
+  const m = now - mStart; setArc(Math.min(1, m / MEASURE));
+  $('left').textContent = `${Math.max(0, Math.ceil(MEASURE - m))} seconds to go`;
+  if (m >= MEASURE) { finish(); return; }
+  if (T.length < 20) { setStatus('Listening…'); return; }
+  ticks++;
+  const rate = rateOf();
+  $('dbg').textContent = `sensor ${rate.toFixed(0)} Hz`;
+  const span = Math.min(WIN, T[T.length - 1] - T[0]);
+  const ch = CH.map(c => resample(T, c, span));
+  const rec = ch.slice(0, 3).map(c => c.slice(-2 * FS));
+  const motion = Math.sqrt(rec.reduce((s, c) => s + rms(c) ** 2, 0));
+  if (motion > MOVE) { moveTicks++; setStatus('A little movement. Let your body go soft and still.'); quality(0, true); return; }
+  const flat = Math.abs(gz) > 4.9;
+  if (!flat) setStatus('Lay the phone flat, screen facing up.');
+  if (span < MINWIN) { if (flat) setStatus('Breathe softly. Listening for your heartbeat…'); return; }
+  const est = estimate(ch); if (!est) return;
+  quality(est.conf, true); draw(est);
+  if (est.conf >= ACCEPT) { setBpm(Math.round(est.bpm)); if (flat) setStatus('There it is. Stay just as you are…'); }
+  else if (flat) setStatus('Still listening… try shifting the phone a little to the left.');
+}
+function quality(q, on) {
+  $('qdots').className = 'dots' + (!on ? '' : q >= 0.45 ? ' q3' : q >= 0.3 ? ' q2' : ' q1');
+  $('qtext').textContent = !on || q < 0.3 ? 'Listening' : q >= 0.45 ? 'Clear signal' : 'Gentle signal';
+}
+function clearWave() { const cv = $('wave'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+function draw(est) {
+  const cv = $('wave'), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return;
+  cv.width = w * dpr; cv.height = h * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const env = est.env.slice(-6 * FS), off = est.env.length - env.length;
+  let lo = Infinity, hi = -Infinity; for (const v of env) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (hi - lo < 1e-6) hi = lo + 1;
+  const P = i => [6 + (w - 12) * i / (env.length - 1), h * 0.12 + h * 0.78 * (1 - (env[i] - lo) / (hi - lo))];
+  const grad = c.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, 'rgba(168,181,160,.35)'); grad.addColorStop(1, 'rgba(168,181,160,0)');
+  c.beginPath(); env.forEach((_, i) => { const [x, y] = P(i); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  c.lineTo(w - 6, h); c.lineTo(6, h); c.closePath(); c.fillStyle = grad; c.fill();
+  c.beginPath(); env.forEach((_, i) => { const [x, y] = P(i); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  c.strokeStyle = '#89977F'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+  est.beats.filter(b => b >= off).forEach(b => {
+    const [x, y] = P(b - off);
+    c.beginPath(); c.arc(x, y, 7, 0, 7); c.fillStyle = 'rgba(214,162,140,.25)'; c.fill();
+    c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fillStyle = '#D6A28C'; c.fill();
+  });
+}
+
+// Final decision uses the whole 30 s plus three NON-overlapping 10 s parts.
+function finish() {
+  const rate = rateOf();
+  stopSensors(); chime(2); phase = 'done'; setArc(1); show('live', false);
+  const trial = { d: Date.now(), bpm: null, conf: 0, segs: [], hz: Math.round(rate), moved: Math.round(100 * moveTicks / Math.max(1, ticks + moveTicks)), reason: '' };
+  const span = T.length > 1 ? T[T.length - 1] - T[0] : 0;
+  if (rate < MINRATE) trial.reason = `Sensor rate too low (${trial.hz} Hz, need ${MINRATE}+)`;
+  else if (span < 24) trial.reason = 'Not enough data recorded';
+  else {
+    const ch = CH.map(c => resample(T, c, span));
+    const full = estimate(ch);
+    const n = Math.floor(span / 3 * FS);
+    const segs = [0, 1, 2].map(k => estimate(ch.map(c => c.slice(k * n, (k + 1) * n))));
+    trial.segs = segs.map(e => e && e.conf >= ACCEPT ? Math.round(e.bpm) : null);
+    if (!full || full.conf < ACCEPT) { trial.conf = full ? +full.conf.toFixed(2) : 0; trial.reason = 'No clear heartbeat rhythm'; }
+    else {
+      trial.conf = +full.conf.toFixed(2);
+      const agree = segs.filter(e => e && e.conf >= ACCEPT && Math.abs(e.bpm - full.bpm) <= 5).length;
+      if (agree < 2) trial.reason = 'The three parts disagreed';
+      else { trial.bpm = Math.round(full.bpm); trial.agree = agree; draw(full); }
+    }
+    if (trial.reason && trial.moved > 20) trial.reason += ` (moved during ${trial.moved}% of it)`;
+  }
+  current = trial; saveTrial(trial);
+  showResult(trial);
+}
+const FRIENDLY = {
+  'No clear heartbeat rhythm': 'We couldn\'t quite hear your heartbeat this time.',
+  'The three parts disagreed': 'Your rhythm wasn\'t steady enough to be sure.',
+  'Not enough data recorded': 'The session ended before we had enough to go on.'
+};
+function showResult(t) {
+  show('result', true); show('ref', true); $('refBpm').value = '';
+  $('segs').innerHTML = (t.segs.length ? t.segs : [null, null, null]).map(b => {
+    const ok = b != null && t.bpm != null && Math.abs(b - t.bpm) <= 5;
+    return `<span class="${ok ? 'ok' : 'no'}">${b ?? '–'}</span>`;
+  }).join('');
+  if (t.bpm != null) {
+    setBpm(t.bpm);
+    const high = t.agree === 3 && t.conf >= 0.45;
+    $('rtitle').textContent = high ? 'A clear, steady reading' : 'A good reading';
+    setStatus(high ? 'Beautifully still. Here\'s your resting heart rate.' : 'Nicely done. Here\'s your heart rate.');
+    $('verdict').textContent = `${t.agree} of 3 ten-second moments agreed · signal clarity ${Math.round(t.conf * 100)}%`;
+  } else {
+    setBpm(null);
+    $('rtitle').textContent = 'Let\'s try that again';
+    const base = Object.keys(FRIENDLY).find(k => t.reason.startsWith(k));
+    setStatus(base ? FRIENDLY[base] : t.reason + '.');
+    $('verdict').textContent = 'Lie completely still, breathe slowly, and rest the phone over the left side of your chest.' + (t.moved > 20 ? ` You moved during ${t.moved}% of the session.` : '');
+  }
+}
+
+// ===== Validation log (same storage as before) =====
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+function store(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
+function saveTrial(t) { store([t, ...load()]); render(); }
+function updateCurrent(patch) {
+  if (!current) return;
+  const a = load(), i = a.findIndex(x => x.d === current.d);
+  if (i >= 0) { Object.assign(a[i], patch); store(a); }
+  render();
+}
+$('saveRef').addEventListener('click', () => {
+  const v = Number($('refBpm').value);
+  if (!(v >= 30 && v <= 220)) { $('refBpm').focus(); return; }
+  updateCurrent({ ref: Math.round(v), dev: $('refDev').value, pos: $('pos').value });
+  show('ref', false);
+});
+$('skipRef').addEventListener('click', () => { updateCurrent({ pos: $('pos').value }); show('ref', false); });
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = d => new Date(d).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function median(x) { const s = [...x].sort((p, q) => p - q); return s.length ? s[s.length >> 1] : 0; }
+function render() {
+  const a = load();
+  const paired = a.filter(t => t.bpm != null && t.ref != null);
+  const errs = paired.map(t => t.bpm - t.ref), abs = errs.map(Math.abs);
+  const pct = k => paired.length ? Math.round(100 * abs.filter(e => e <= k).length / paired.length) + '%' : '–';
+  const mae = paired.length ? (abs.reduce((s, v) => s + v, 0) / paired.length).toFixed(1) : '–';
+  const bias = paired.length ? (errs.reduce((s, v) => s + v, 0) / paired.length) : null;
+  const fail = a.length ? Math.round(100 * a.filter(t => t.bpm == null).length / a.length) + '%' : '–';
+  const S = [[mae, 'Average difference (BPM)'], [pct(5), 'Within 5 BPM'], [pct(3), 'Within 3 BPM'], [bias == null ? '–' : (bias > 0 ? '+' : '') + bias.toFixed(1), 'Tends to read (BPM)'],
+             [a.length, 'Attempts'], [paired.length, 'With a reference'], [fail, 'Unsuccessful'], [a.length ? Math.round(median(a.map(t => t.hz))) + ' Hz' : '–', 'Sensor rate']];
+  $('stats').innerHTML = S.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
+  $('trials').innerHTML = a.slice(0, 50).map(t => {
+    const app = t.bpm == null ? '<span class="bad">no reading</span>' : `${t.bpm}`;
+    const ref = t.ref != null ? ` · ref ${esc(t.ref)}` : '';
+    const d = t.bpm != null && t.ref != null ? t.bpm - t.ref : null;
+    const err = d != null ? ` <span class="${Math.abs(d) <= 5 ? 'ok' : 'bad'}">${d > 0 ? '+' : ''}${d}</span>` : '';
+    return `<div><span>${esc(when(t.d))}</span><b>${app}${ref}${err}</b></div>`;
+  }).join('') || '<div><span>No attempts yet. Each session is logged here.</span></div>';
+  if (!$('v-journal').classList.contains('hidden')) renderJournal();
+}
+
+// ===== Journal =====
+function renderJournal() {
+  const ok = load().filter(t => t.bpm != null).reverse();   // oldest first
+  show('jEmpty', !ok.length); show('jBody', !!ok.length);
+  if (!ok.length) return;
+  const week = ok.filter(t => t.d > Date.now() - 7 * 864e5);
+  const basis = week.length ? week : ok;
+  $('jAvg').textContent = Math.round(basis.reduce((s, t) => s + t.bpm, 0) / basis.length);
+  $('jAvgSub').textContent = week.length ? `over the last 7 days · ${week.length} reading${week.length > 1 ? 's' : ''}` : 'across all readings';
+  $('jLast').textContent = ok[ok.length - 1].bpm;
+  $('jLow').textContent = Math.min(...ok.map(t => t.bpm));
+  drawChart(ok.slice(-14));
+}
+function drawChart(pts) {
+  const svg = $('chart'), w = svg.clientWidth || 320, h = svg.clientHeight || 180;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const vals = pts.flatMap(t => t.ref != null ? [t.bpm, t.ref] : [t.bpm]);
+  let lo = Math.min(...vals) - 4, hi = Math.max(...vals) + 4;
+  if (hi - lo < 16) { const m = (hi + lo) / 2; lo = m - 8; hi = m + 8; }
+  const L = 30, R = 10, Tp = 14, B = 26;
+  const X = i => pts.length === 1 ? (L + w - R) / 2 : L + (w - L - R) * i / (pts.length - 1);
+  const Y = v => Tp + (h - Tp - B) * (1 - (v - lo) / (hi - lo));
+  const ticks = [lo + 4, (lo + hi) / 2, hi - 4].map(Math.round);
+  let s = ticks.map(v => `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E4DCCF" stroke-dasharray="2 4"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#948A7F">${v}</text>`).join('');
+  const line = pts.map((t, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(t.bpm).toFixed(1)}`).join(' ');
+  if (pts.length > 1) {
+    s += `<path d="${line} L${X(pts.length - 1)},${h - B} L${X(0)},${h - B} Z" fill="url(#cg)"/>`;
+    s += `<path d="${line}" fill="none" stroke="#89977F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="draw"/>`;
+  }
+  s += pts.map((t, i) => (t.ref != null ? `<circle cx="${X(i)}" cy="${Y(t.ref)}" r="4" fill="#FBF9F4" stroke="#D6A28C" stroke-width="2"/>` : '') +
+    `<circle cx="${X(i)}" cy="${Y(t.bpm)}" r="4" fill="#89977F"/>`).join('');
+  const fmt = d => new Date(d).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  s += `<text x="${X(0)}" y="${h - 6}" font-size="11" fill="#948A7F" text-anchor="${pts.length > 1 ? 'start' : 'middle'}">${esc(fmt(pts[0].d))}</text>`;
+  if (pts.length > 1) s += `<text x="${X(pts.length - 1)}" y="${h - 6}" font-size="11" fill="#948A7F" text-anchor="end">${esc(fmt(pts[pts.length - 1].d))}</text>`;
+  svg.innerHTML = `<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A8B5A0" stop-opacity=".3"/><stop offset="1" stop-color="#A8B5A0" stop-opacity="0"/></linearGradient></defs><style>.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.2s cubic-bezier(.4,0,.2,1) forwards}@keyframes dr{to{stroke-dashoffset:0}}</style>` + s;
+  const first = pts[0].bpm, last = pts[pts.length - 1].bpm;
+  $('jTrend').textContent = pts.length < 3 ? 'Your rhythm over time' : last < first - 2 ? 'Gently trending calmer' : last > first + 2 ? 'A little higher lately' : 'Holding steady';
+}
+new ResizeObserver(() => { if (!$('v-journal').classList.contains('hidden')) renderJournal(); }).observe(document.body);
+
+$('copy').addEventListener('click', async () => {
+  const head = 'date,app_bpm,reference_bpm,error_bpm,reference_device,position,rhythm_strength,part1,part2,part3,sensor_hz,moved_pct,fail_reason';
+  const q = v => /[",\n]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : (v ?? '');
+  const rows = load().map(t => [new Date(t.d).toISOString(), t.bpm, t.ref, t.bpm != null && t.ref != null ? t.bpm - t.ref : '', t.dev, t.pos, t.conf, ...(t.segs.length ? t.segs : ['', '', '']), t.hz, t.moved, t.reason].map(q).join(','));
+  try { await navigator.clipboard.writeText([head, ...rows].join('\n')); $('copyMsg').textContent = `Copied ${rows.length} attempts. Paste them into a message or spreadsheet.`; }
+  catch (e) { $('copyMsg').textContent = 'Copy was blocked. Please try again.'; }
+});
+let clearArmed = false;
+$('clear').addEventListener('click', () => {
+  if (!clearArmed) { clearArmed = true; $('clear').textContent = 'Tap again to delete'; setTimeout(() => { clearArmed = false; $('clear').textContent = 'Clear all'; }, 3000); return; }
+  store([]); clearArmed = false; $('clear').textContent = 'Clear all'; render();
+});
+
+$('go').addEventListener('click', () => {
+  if (running) { stopSensors(); phase = 'idle'; setBpm(null); setArc(0); setStatus('Session ended. Whenever you\'re ready.'); show('live', false); show('how', true); }
+  else start();
+});
+render();
+if (typeof window.DeviceMotionEvent === 'undefined') setStatus('This browser can\'t read motion. Open StillBeat in Safari on your iPhone.');
+}
+</script>
+</body>
+</html>
