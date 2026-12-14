@@ -14,7 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,
 main{max-width:480px;margin:0 auto}
 h1{font-size:17px;color:var(--sig);margin:20px 0 8px;font-weight:600}
 .ring{position:relative;width:250px;height:250px;margin:10px auto}
-.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring>svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #heart{width:28px;height:28px;fill:var(--heart);transition:transform .12s}
 #bpm{font-size:76px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
@@ -155,12 +155,16 @@ function beep(n) {
   }
 }
 
-async function start() {
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch (e) {}
-  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-    try { const p = await DeviceMotionEvent.requestPermission(); if (p !== 'granted') { fail('Motion access was denied. Close the tab, reopen the page and tap Allow. If you don\'t see the prompt: Settings → Apps → Safari → Advanced → Website Data, delete this site, then try again.'); return; } }
-    catch (e) { fail('Couldn\'t ask for motion access. Open this page directly in Safari (not inside another app).'); return; }
-  }
+function start() {
+  // iOS: the permission request must be the very first thing in the tap handler.
+  const needsAsk = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+  const ask = needsAsk ? DeviceMotionEvent.requestPermission() : Promise.resolve('granted');
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+  ask.then(p => p === 'granted' ? begin()
+    : fail('Motion access was denied. In Safari, tap the page menu (left of the address) → Website Settings, or delete this site under Settings → Apps → Safari → Advanced → Website Data, then reload and tap Start.'))
+    .catch(() => fail('Couldn\'t ask for motion access. Reload the page in Safari and tap Start again.'));
+}
+async function begin() {
   try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
   clearBuf(); ests = []; live = null; nEvents = 0;
   window.addEventListener('devicemotion', onMotion);
