@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d0d0f">
+<title>StillBeat test</title>
+<style>
+:root{--bg:#0d0d0f;--card:#1c1c21;--ink:#f2f2f4;--mute:#9a9aa3;--heart:#ff4d5c;--sig:#73d18c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 20px calc(env(safe-area-inset-bottom) + 20px);-webkit-user-select:none;user-select:none}
+main{max-width:480px;margin:0 auto}
+h1{font-size:17px;color:var(--sig);margin:20px 0 8px;font-weight:600}
+.ring{position:relative;width:250px;height:250px;margin:10px auto}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#heart{width:28px;height:28px;fill:var(--heart);transition:transform .12s}
+#bpm{font-size:76px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+.unit{color:var(--mute);font-size:18px}
+#status{text-align:center;min-height:48px;margin:6px 0 10px;color:#ddd}
+.bar{height:8px;border-radius:4px;background:#ffffff14;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--sig);transition:width .4s}
+#qtext,#left{text-align:center;color:var(--mute);font-size:13px;margin:6px 0}
+canvas{width:100%;height:140px;display:block;background:var(--card);border-radius:18px;margin:16px 0}
+.card{background:var(--card);border-radius:18px;padding:16px 18px;margin:16px 0;color:#ddd;font-size:15px}
+.card ol{margin:0;padding-left:20px}.card li{margin:6px 0}
+button{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--heart);color:#fff;font:600 18px -apple-system,system-ui,sans-serif}
+button.stop{background:#3a3a40}
+.hist div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ffffff12}
+.hist b{font-variant-numeric:tabular-nums}
+small{display:block;color:var(--mute);text-align:center;font-size:13px;margin-top:16px}
+#dbg{font:12px ui-monospace,monospace;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>Heart rate</h1>
+<div class="ring">
+  <svg viewBox="0 0 250 250"><circle cx="125" cy="125" r="115" stroke="#ffffff14" stroke-width="10" fill="none"/><circle id="arc" cx="125" cy="125" r="115" stroke="#ff4d5c" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="722.6" stroke-dashoffset="722.6"/></svg>
+  <div class="mid">
+    <svg id="heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.4 2.3 4 6.3 4c2.3 0 3.9 1.3 5.7 3.4C13.8 5.3 15.4 4 17.7 4c4 0 5.9 4.4 4.3 7.7C19.5 16.4 12 21 12 21z"/></svg>
+    <div id="bpm">--</div><div class="unit">BPM</div>
+  </div>
+</div>
+<div id="status">Lie on your back and place the phone flat on your chest.</div>
+<div id="live" hidden><div class="bar"><i id="qbar"></i></div><div id="qtext">Signal: searching</div><div id="left"></div></div>
+<canvas id="wave" hidden></canvas>
+<div class="card" id="how"><ol>
+<li>Lie flat on your back on a bed or sofa.</li>
+<li>Tap Start, allow Motion access, then place the phone screen-up on the left of your chest.</li>
+<li>Stay completely still and breathe gently for 30 seconds.</li>
+<li>You'll hear a beep when it starts and a double beep when it's done.</li>
+</ol></div>
+<button id="go">Start</button>
+<div class="card hist" id="hist" hidden></div>
+<div id="dbg"></div>
+<small>Test version. Not a medical device. For general wellness only.</small>
+</main>
+<script>
+{
+// ===== DSP (same method as the iOS app) =====
+const FS = 60, MINBPM = 38, MAXBPM = 180, TRIM = 30;
+function bq(kind, fc, q = 0.7071) {
+  const w = 2 * Math.PI * fc / FS, al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al;
+  const b = kind === 'lp' ? [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0] : [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0];
+  return [...b, -2 * c / a0, (1 - al) / a0];
+}
+function apply(f, x) {
+  const [b0, b1, b2, a1, a2] = f, y = new Float64Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const xi = x[i], yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = xi; y2 = y1; y1 = yi; y[i] = yi; }
+  return y;
+}
+const filtfilt = (f, x) => apply(f, apply(f, x).reverse()).reverse();
+const HP = bq('hp', 4), LP = bq('lp', 25), SM = bq('lp', 3);
+const mean = x => { let s = 0; for (const v of x) s += v; return s / x.length; };
+const rms = x => { const m = mean(x); let s = 0; for (const v of x) s += (v - m) ** 2; return Math.sqrt(s / x.length); };
+function envelope(x) {
+  const m = mean(x); let y = Float64Array.from(x, v => v - m);
+  y = filtfilt(HP, y); y = filtfilt(HP, y); y = filtfilt(LP, y);
+  const e = filtfilt(SM, y.map(Math.abs));
+  return e.slice(TRIM, e.length - TRIM);
+}
+function norm(x) { const m = mean(x), s = rms(x); return s > 1e-12 ? x.map(v => (v - m) / s) : x.map(() => 0); }
+function sum(xs) { const o = new Float64Array(xs[0].length); for (const x of xs) for (let i = 0; i < o.length; i++) o[i] += x[i]; return o; }
+function acPeak(e) {
+  const n = e.length, mn = Math.floor(60 / MAXBPM * FS), mx = Math.floor(60 / MINBPM * FS);
+  if (n <= mx * 2) return null;
+  let r0 = 0; for (const v of e) r0 += v * v; if (r0 < 1e-12) return null;
+  const r = new Float64Array(mx + 2);
+  for (let l = mn - 1; l <= mx + 1; l++) { let a = 0; for (let i = 0; i + l < n; i++) a += e[i] * e[i + l]; r[l] = a / r0; }
+  let best = -1, bv = -Infinity;
+  for (let l = mn; l <= mx; l++) if (r[l] >= r[l - 1] && r[l] >= r[l + 1] && r[l] > bv) { bv = r[l]; best = l; }
+  if (best < 0) return null;
+  const ym = r[best - 1], y0 = r[best], yp = r[best + 1], d = ym - 2 * y0 + yp;
+  const off = Math.abs(d) > 1e-12 ? 0.5 * (ym - yp) / d : 0;
+  return { lag: best + Math.max(-0.5, Math.min(0.5, off)), conf: y0 };
+}
+function beatsOf(e, period) {
+  const minD = Math.floor(period * 0.6), b = [];
+  for (let i = 1; i < e.length - 1; i++) if (e[i] > 0.3 && e[i] >= e[i - 1] && e[i] > e[i + 1]) {
+    if (b.length && i - b[b.length - 1] < minD) { if (e[i] > e[b[b.length - 1]]) b[b.length - 1] = i; } else b.push(i);
+  }
+  return b;
+}
+function estimate(ch) {
+  if (ch[0].length <= TRIM * 2 + FS * 4) return null;
+  const E = ch.map(c => norm(envelope(c)));
+  const C = [...E, norm(sum(E.slice(0, 3))), norm(sum(E.slice(3))), norm(sum(E))];
+  let best = null;
+  for (const env of C) { const p = acPeak(env); if (p && (!best || p.conf > best.conf)) best = { ...p, env }; }
+  if (!best) return null;
+  return { bpm: 60 * FS / best.lag, conf: Math.max(0, Math.min(1, best.conf)), env: best.env, beats: beatsOf(best.env, best.lag) };
+}
+function resample(t, v, dur) {
+  const n = Math.floor(dur * FS), end = t[t.length - 1], start = end - (n - 1) / FS, o = new Float64Array(n);
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const tt = start + k / FS;
+    while (j < t.length - 2 && t[j + 1] < tt) j++;
+    const t0 = t[j], t1 = t[j + 1], f = t1 > t0 ? Math.max(0, Math.min(1, (tt - t0) / (t1 - t0))) : 0;
+    o[k] = v[j] + (v[j + 1] - v[j]) * f;
+  }
+  return o;
+}
+// ===== end DSP =====
+
+const $ = id => document.getElementById(id);
+const SETTLE = 8, MEASURE = 30, WIN = 10, MINWIN = 6, ACCEPT = 0.3, MOVE = 0.15;
+const D2R = Math.PI / 180;
+let T = [], CH = [[], [], [], [], [], []], gz = 9.8, running = false, phase = 'idle';
+let t0 = 0, mStart = 0, timer = null, ests = [], live = null, audio = null, wake = null, nEvents = 0;
+
+function onMotion(e) {
+  const r = e.rotationRate, a = e.acceleration, g = e.accelerationIncludingGravity;
+  if (!r || r.alpha == null) return;
+  nEvents++;
+  T.push(performance.now() / 1000);
+  CH[0].push((r.beta || 0) * D2R); CH[1].push((r.gamma || 0) * D2R); CH[2].push((r.alpha || 0) * D2R);
+  CH[3].push(a?.x || 0); CH[4].push(a?.y || 0); CH[5].push(a?.z || 0);
+  if (g && g.z != null) gz = g.z;
+  const max = FS * 15 * 1.5;
+  if (T.length > max) { const d = T.length - max; T.splice(0, d); CH.forEach(c => c.splice(0, d)); }
+}
+const clearBuf = () => { T = []; CH = [[], [], [], [], [], []]; };
+
+function beep(n) {
+  if (!audio) return;
+  for (let i = 0; i < n; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), s = audio.currentTime + i * 0.25;
+    o.frequency.value = 880; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.3, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
+    o.connect(g).connect(audio.destination); o.start(s); o.stop(s + 0.2);
+  }
+}
+
+async function start() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch (e) {}
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try { const p = await DeviceMotionEvent.requestPermission(); if (p !== 'granted') { fail('Motion access was denied. Close the tab, reopen the page and tap Allow. If you don\'t see the prompt: Settings → Apps → Safari → Advanced → Website Data, delete this site, then try again.'); return; } }
+    catch (e) { fail('Couldn\'t ask for motion access. Open this page directly in Safari (not inside another app).'); return; }
+  }
+  try { wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  clearBuf(); ests = []; live = null; nEvents = 0;
+  window.addEventListener('devicemotion', onMotion);
+  running = true; phase = 'settle'; t0 = performance.now() / 1000;
+  $('go').textContent = 'Stop'; $('go').className = 'stop'; $('how').hidden = true; $('live').hidden = false; $('wave').hidden = false;
+  $('bpm').textContent = '--'; setArc(0);
+  clearInterval(timer); timer = setInterval(tick, 500); tick();
+}
+function stop(msg) {
+  running = false; clearInterval(timer); window.removeEventListener('devicemotion', onMotion);
+  try { wake?.release(); } catch (e) {}
+  $('go').textContent = 'Measure again'; $('go').className = '';
+  if (msg) $('status').textContent = msg;
+}
+function fail(m) { stop(m); $('bpm').textContent = '--'; }
+const setArc = p => $('arc').setAttribute('stroke-dashoffset', 722.6 * (1 - p));
+
+function tick() {
+  const now = performance.now() / 1000;
+  if (phase === 'settle') {
+    const rem = SETTLE - (now - t0);
+    $('status').textContent = `Place the phone on your chest and relax… ${Math.max(0, Math.ceil(rem))}`;
+    if (now - t0 > 2 && nEvents === 0) { fail('No motion data. Open this page in Safari, not inside the Claude app or another app.'); return; }
+    if (rem <= 0) { phase = 'measure'; mStart = now; clearBuf(); beep(1); }
+    return;
+  }
+  const m = now - mStart; setArc(Math.min(1, m / MEASURE));
+  $('left').textContent = `${Math.max(0, Math.ceil(MEASURE - m))} s left`;
+  if (m >= MEASURE) { finish(); return; }
+  if (T.length < 20) { $('status').textContent = 'Starting sensors…'; return; }
+  const span = Math.min(WIN, T[T.length - 1] - T[0]);
+  const rate = (T.length - 1) / (T[T.length - 1] - T[0]);
+  $('dbg').textContent = `sensor rate ${rate.toFixed(0)} Hz · ${ests.length} good windows`;
+  const ch = CH.map(c => resample(T, c, span));
+  const rec = ch.slice(0, 3).map(c => c.slice(-2 * FS));
+  const motion = Math.sqrt(rec.reduce((s, c) => s + rms(c) ** 2, 0));
+  if (motion > MOVE) { $('status').textContent = 'Too much movement. Stay still and breathe gently.'; quality(0); return; }
+  const flat = Math.abs(gz) > 4.9;
+  if (!flat) $('status').textContent = 'Lay the phone flat on your chest, screen facing up.';
+  if (span < MINWIN) { if (flat) $('status').textContent = 'Listening for your heartbeat…'; return; }
+  const est = estimate(ch); if (!est) return;
+  quality(est.conf); draw(est);
+  if (est.conf >= ACCEPT) {
+    ests.push(est); live = Math.round(est.bpm); $('bpm').textContent = live;
+    if (flat) $('status').textContent = 'Heartbeat found. Keep still…';
+  } else if (flat) $('status').textContent = 'Searching… Try moving the phone slightly left, over your heart.';
+}
+function quality(q) {
+  $('qbar').style.width = Math.min(100, q / 0.7 * 100) + '%';
+  $('qbar').style.background = q >= 0.45 ? 'var(--sig)' : q >= 0.3 ? '#e6c84a' : '#e8893a';
+  $('qtext').textContent = 'Signal: ' + (q >= 0.45 ? 'strong' : q >= 0.3 ? 'OK' : 'searching');
+}
+function draw(est) {
+  const cv = $('wave'), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const show = 6 * FS, env = est.env.slice(-show), off = est.env.length - env.length;
+  let lo = Infinity, hi = -Infinity; for (const v of env) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (hi - lo < 1e-6) hi = lo + 1;
+  const P = i => [12 + (w - 24) * i / (env.length - 1), h * 0.08 + h * 0.84 * (1 - (env[i] - lo) / (hi - lo))];
+  c.strokeStyle = '#73d18c'; c.lineWidth = 2; c.beginPath();
+  env.forEach((_, i) => { const [x, y] = P(i); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
+  c.fillStyle = '#ff4d5c';
+  est.beats.filter(b => b >= off).forEach(b => { const [x, y] = P(b - off); c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); });
+}
+function finish() {
+  stop(); beep(2); phase = 'done'; setArc(1);
+  if (ests.length < 6) { fail('Couldn\'t find a clear heartbeat. Lie completely still, breathe slowly, and place the phone over the left side of your chest.'); return; }
+  const s = ests.map(e => e.bpm).sort((a, b) => a - b), med = s[Math.floor(s.length / 2)];
+  const agree = ests.filter(e => Math.abs(e.bpm - med) <= 5).length / ests.length;
+  const conf = mean(ests.map(e => e.conf));
+  if (agree < 0.6) { fail('The readings were inconsistent. Try again lying completely still.'); return; }
+  const q = Math.min(1, conf * agree + 0.1), bpm = Math.round(med);
+  live = bpm; $('bpm').textContent = bpm;
+  $('status').textContent = (q >= 0.6 ? 'Excellent' : q >= 0.45 ? 'Good' : 'Fair') + ' signal · ' + Math.round(agree * 100) + '% of windows agreed';
+  saveHist({ d: Date.now(), bpm, q });
+}
+function loadHist() { try { return JSON.parse(localStorage.getItem('stillbeat.h') || '[]'); } catch (e) { return []; } }
+function saveHist(r) { const h = [r, ...loadHist()].slice(0, 30); try { localStorage.setItem('stillbeat.h', JSON.stringify(h)); } catch (e) {} showHist(); }
+function showHist() {
+  const h = loadHist(), el = $('hist'); el.hidden = !h.length;
+  el.innerHTML = '<div><span>Recent readings</span><span></span></div>' + h.map(r => `<div><span>${new Date(r.d).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><b>${Number(r.bpm)} BPM</b></div>`).join('');
+}
+
+// Heart pulses at the live BPM
+(function pulse() {
+  const hb = $('heart');
+  if ((running || phase === 'done') && live) { const p = 60 / live, ph = (performance.now() / 1000 % p) / p; hb.style.transform = `scale(${1 + 0.25 * Math.exp(-ph * 8)})`; }
+  else hb.style.transform = '';
+  requestAnimationFrame(pulse);
+})();
+
+$('go').addEventListener('click', () => running ? (stop('Stopped.'), phase = 'idle') : start());
+showHist();
+if (typeof window.DeviceMotionEvent === 'undefined') $('status').textContent = 'This browser has no motion sensors. Open this page in Safari on your iPhone.';
+}
+</script>
+</body>
+</html>
