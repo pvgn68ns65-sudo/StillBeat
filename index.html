@@ -68,6 +68,9 @@ h2{font:500 20px/1.3 var(--serif);margin:0 0 4px}
 .stage{position:relative;width:min(300px,80vw);aspect-ratio:1;margin:6px auto 0}
 .halo{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,var(--peach) 0%,var(--blush) 45%,rgba(235,207,200,0) 72%);opacity:.55;transition:opacity .8s var(--ease)}
 .running .halo{opacity:.9;animation:breathe 6s ease-in-out infinite}
+.running.synced .halo,.dim.synced .orb{animation:none;transition:transform .5s linear}
+.wlbl{display:flex;justify-content:space-between;font-size:13px;color:var(--taupe);margin:2px 4px 2px}
+#bwave{height:70px;margin-bottom:4px}
 @keyframes breathe{0%,100%{transform:scale(.9)}50%{transform:scale(1.06)}}
 .stage>svg{position:absolute;inset:0;transform:rotate(-90deg)}
 #arc{transition:stroke-dashoffset .6s var(--ease)}
@@ -157,7 +160,12 @@ select{padding-right:38px;background:var(--ivory) url("data:image/svg+xml,%3Csvg
     <div class="meter"><div class="dots" id="qdots"><i></i><i></i><i></i></div><span id="qtext">Listening</span></div>
     <p id="left"></p>
   </div>
-  <div class="card oat wavecard hidden" id="wavecard"><canvas id="wave" aria-label="Your heartbeat rhythm"></canvas></div>
+  <div class="card oat wavecard hidden" id="wavecard">
+    <div class="wlbl"><span>Heartbeat</span></div>
+    <canvas id="wave" aria-label="Your heartbeat rhythm"></canvas>
+    <div class="wlbl"><span>Breathing</span><span id="brLive"></span></div>
+    <canvas id="bwave" aria-label="Your breathing"></canvas>
+  </div>
 
   <div class="card hidden" id="result">
     <div class="vitals hidden" id="vitals">
@@ -203,7 +211,7 @@ select{padding-right:38px;background:var(--ivory) url("data:image/svg+xml,%3Csvg
 
   <div class="card hidden" id="replay">
     <p class="eyebrow">Your 30 seconds</p>
-    <h2>Every heartbeat we heard</h2>
+    <h2>Every heartbeat and breath</h2>
     <div class="replay"></div>
   </div>
 
@@ -332,6 +340,7 @@ select{padding-right:38px;background:var(--ivory) url("data:image/svg+xml,%3Csvg
 .scroller{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:18px;background:var(--oat);scroll-snap-type:none}
 .scroller canvas{height:170px;display:block}
 .bbc{width:100%;height:130px;display:block;background:var(--ivory);border-radius:18px}
+.bwr{width:100%;height:120px;display:block;background:#F1EEF5;border-radius:18px}
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(81,72,63,.25);animation:fade .3s var(--ease)}
 .sheet .panel{width:100%;max-width:500px;max-height:88vh;overflow:auto;background:#FBF9F4;border-radius:28px 28px 0 0;padding:14px 20px calc(env(safe-area-inset-bottom) + 24px);animation:up .4s var(--ease)}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -463,9 +472,28 @@ function breathing(ch) {
     if (bl < 0) continue;
     const h = Math.round(bl / 2);
     for (let l = h - 2; l <= h + 2; l++) if (l >= mn && r[l] >= r[l - 1] && r[l] >= r[l + 1] && r[l] >= 0.8 * bv) { bl = l; bv = r[l]; break; }
-    if (!best || bv > best.conf) best = { rate: 60 * BFS / bl, conf: bv };
+    if (!best || bv > best.conf) best = { rate: 60 * BFS / bl, conf: bv, wave: e, lag: bl };
+  }
+  if (best) {   // mark each breath (top of each in-breath)
+    const e = best.wave, minD = Math.floor(best.lag * 0.6), pk = [];
+    for (let i = 1; i < e.length - 1; i++) if (e[i] > 0.2 && e[i] >= e[i - 1] && e[i] > e[i + 1]) {
+      if (pk.length && i - pk[pk.length - 1] < minD) { if (e[i] > e[pk[pk.length - 1]]) pk[pk.length - 1] = i; } else pk.push(i);
+    }
+    best.peaks = pk;
   }
   return best;
+}
+// Live breathing trace: slow chest movement from the strongest channel, last ~20 s.
+function breathLive(ch) {
+  const k = Math.round(FS / BFS);
+  let best = null, bestR = 0;
+  for (const c of ch) {
+    const d = []; for (let i = 0; i + k <= c.length; i += k) { let s = 0; for (let j = 0; j < k; j++) s += c[i + j]; d.push(s / k); }
+    if (d.length < 40) return null;
+    const m = mean(d); const y = filtfilt(BLP, filtfilt(BHP, Float64Array.from(d, v => v - m)));
+    const r = rms(y); if (r > bestR) { bestR = r; best = y; }
+  }
+  return best ? norm(best) : null;
 }
 // ===== end DSP =====
 
@@ -539,6 +567,7 @@ async function begin() {
   clearInterval(timer); timer = setInterval(tick, 500); tick();
 }
 function stopSensors() {
+  $('stage').classList.remove('synced'); $('dim').classList.remove('synced'); document.querySelector('.halo').style.transform = ''; $('brLive').textContent = '';
   show('dim', false);
   running = false; clearInterval(timer); window.removeEventListener('devicemotion', onMotion);
   try { wake?.release(); } catch (e) {}
@@ -578,10 +607,39 @@ function tick() {
   if (!flat) tiltTicks++;
   if (!flat) setStatus('Lay the phone flat, screen facing up.');
   if (span < MINWIN) { if (flat) setStatus('Breathe softly. Listening for your heartbeat…'); return; }
+  liveBreath();
   const est = estimate(ch); if (!est) return;
   quality(est.conf, true); draw(est);
   if (est.conf >= ACCEPT) { setBpm(Math.round(est.bpm)); if (flat) setStatus('There it is. Stay just as you are…'); }
   else if (flat) setStatus('Still listening… try shifting the phone a little to the left.');
+}
+function liveBreath() {
+  const span = Math.min(20, T[T.length - 1] - T[0]);
+  if (span < 5) return;
+  const b = breathLive(CH.map(c => resample(T, c, span)));
+  if (!b) return;
+  drawBreath($('bwave'), b, null, false);
+  const v = b[b.length - 12] ?? b[b.length - 1];          // ~1 s back, clear of the filter's edge
+  const sc = 0.9 + 0.08 * Math.max(-1.5, Math.min(1.5, v));
+  $('stage').classList.add('synced'); $('dim').classList.add('synced');
+  document.querySelector('.halo').style.transform = `scale(${sc})`;
+  document.querySelector('.dim .orb').style.transform = `scale(${sc + 0.1})`;
+  if (span >= 20) { const br = breathing(CH.map(c => resample(T, c, span))); $('brLive').textContent = br && br.conf >= 0.6 ? `${Math.round(br.rate)} breaths/min` : ''; }
+}
+function drawBreath(cv, v, peaks, axis) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (!W || v.length < 2) return;
+  cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const pad = axis ? 22 : 6;
+  let lo = Infinity, hi = -Infinity; for (const x of v) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+  if (hi - lo < 1e-6) hi = lo + 1;
+  const X = i => 8 + (W - 16) * i / (v.length - 1), Y = x => 8 + (H - 8 - pad) * (1 - (x - lo) / (hi - lo));
+  const path = () => { c.beginPath(); v.forEach((x, i) => i ? c.lineTo(X(i), Y(x)) : c.moveTo(X(i), Y(x))); };
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(176,164,200,.35)'); g.addColorStop(1, 'rgba(176,164,200,0)');
+  path(); c.lineTo(X(v.length - 1), H - pad); c.lineTo(X(0), H - pad); c.closePath(); c.fillStyle = g; c.fill();
+  path(); c.strokeStyle = '#9C8FB5'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
+  (peaks || []).forEach(i => { c.beginPath(); c.arc(X(i), Y(v[i]), 4, 0, 7); c.fillStyle = '#9C8FB5'; c.fill(); });
+  return { X, W, H };
 }
 function quality(q, on) {
   $('qdots').className = 'dots' + (!on ? '' : q >= 0.45 ? ' q3' : q >= 0.3 ? ' q2' : ' q1');
@@ -621,7 +679,10 @@ function finish() {
     const full = estimate(ch);
     if (full) trial.wave = packWave(full);
     const brth = breathing(ch);
-    if (brth && brth.conf >= 0.6) trial.br = Math.round(brth.rate);
+    if (brth && brth.conf >= 0.6) {
+      trial.br = Math.round(brth.rate);
+      trial.bw = { hz: BFS, t0: 1, v: Array.from(brth.wave, x => Math.round(x * 100) / 100), p: brth.peaks };
+    }
     const n = Math.floor(span / 3 * FS);
     const segs = [0, 1, 2].map(k => estimate(ch.map(c => c.slice(k * n, (k + 1) * n))));
     trial.segs = segs.map(e => e && e.conf >= ACCEPT ? Math.round(e.bpm) : null);
@@ -845,8 +906,18 @@ function renderReplay(box, t) {
     <div class="lbl"><span>Heartbeat rhythm</span><span>Swipe to explore →</span></div>
     <div class="scroller"><canvas></canvas></div>
     <div class="lbl"><span>Heart rate, beat by beat</span><span>BPM</span></div>
-    <canvas class="bbc"></canvas>`;
-  requestAnimationFrame(() => { drawRhythm(box.querySelector('.scroller canvas'), w); drawBeatRate(box.querySelector('.bbc'), ok, t.bpm, w.t0 + w.v.length / w.hz); });
+    <canvas class="bbc"></canvas>
+    ${t.bw ? `<div class="lbl"><span>Breathing, ${t.bw.p.length} breaths</span><span>${t.br} breaths/min</span></div><canvas class="bwr"></canvas>` : `<p class="lbl"><span>Breathing wasn't clear enough to chart this time.</span></p>`}`;
+  requestAnimationFrame(() => {
+    drawRhythm(box.querySelector('.scroller canvas'), w); drawBeatRate(box.querySelector('.bbc'), ok, t.bpm, w.t0 + w.v.length / w.hz);
+    const bc = box.querySelector('.bwr');
+    if (bc && t.bw) {
+      const r = drawBreath(bc, t.bw.v, t.bw.p, true);
+      if (r) { const c = bc.getContext('2d'); c.font = '11px "DM Sans", sans-serif'; c.fillStyle = '#948A7F';
+        const dur = t.bw.v.length / t.bw.hz;
+        [0, dur / 2, dur].forEach((s, k) => { c.textAlign = ['left', 'center', 'right'][k]; c.fillText(Math.round(s + t.bw.t0) + 's', r.X(s * t.bw.hz), r.H - 6); }); }
+    }
+  });
 }
 function drawRhythm(cv, w) {
   const dur = w.v.length / w.hz, pxs = 44;                    // 44 px per second
